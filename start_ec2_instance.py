@@ -6,12 +6,15 @@ from dotenv import load_dotenv
 SECONDS_TO_WAIT_FOR_INSTANCE_PUBLIC_IP = 10
 
 def init_boto3_client(service_name):
-    return boto3.client(
-        service_name,
-        aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
-        aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'),
-        region_name=os.getenv('AWS_REGION')
-    )
+    try:
+        session = boto3.Session(profile_name="default")  # Ensures the use of the profile configured in AWS CLI
+        sts = session.client('sts')
+        sts.get_caller_identity()  # Verifies credentials
+        print("AWS credentials are valid.")
+        return session.client(service_name, region_name=os.getenv('AWS_REGION'))
+    except Exception as e:
+        print(f"ERROR: AWS credentials are invalid or missing: {e}")
+        exit(1)
 
 def start_ec2_instance(instance_id):
     ec2 = init_boto3_client('ec2')
@@ -32,7 +35,7 @@ def get_instance_public_ip(instance_id):
 def update_hosts_file(ip_address, urls):
     hosts_path = os.getenv('HOSTS_PATH')
     
-    # backup hosts file
+    # Backup hosts file
     with open(hosts_path, 'r') as file:
         lines = file.readlines()
 
